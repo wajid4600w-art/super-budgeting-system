@@ -1194,6 +1194,79 @@ function renderDashboard() {
   // Update transaction counter badge
   document.getElementById("badge-tx-count").innerText = appState.transactions.length;
 
+  // Toggle the dashboard AI card based on the AI setting
+  const aiCard = document.getElementById("dashboard-ai-card");
+  if (aiCard) aiCard.classList.toggle("hidden", !appState.user.aiEnabled);
+
+  // Populate the mini AI table on the dashboard
+  if (appState.user.aiEnabled) {
+    const catSpend = {};
+    appState.transactions.forEach(t => { if (t.type === "expense") catSpend[t.category] = (catSpend[t.category] || 0) + t.amount; });
+    const topEntry = Object.entries(catSpend).sort((a, b) => b[1] - a[1])[0];
+    const topName = topEntry ? ((appState.categories.find(c => c.id === topEntry[0]) || {}).name || "—") : "—";
+    const savRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
+    const bLimit = appState.globalBudget || 0;
+    const bUsed = bLimit > 0 ? Math.round((totalExpenses / bLimit) * 100) : 0;
+    const setTxt = (id, v) => { const el = document.getElementById(id); if (el) el.innerText = v; };
+    const health = !appState.transactions.length ? "—" : (savRate >= 20 ? "Healthy" : savRate >= 0 ? "Fair" : "Low");
+    setTxt("dash-ai-score", health);
+    setTxt("dash-ai-score-ring", appState.transactions.length ? (savRate >= 20 ? "✓" : savRate >= 0 ? "~" : "!") : "—");
+    setTxt("dash-ai-status", appState.transactions.length ? health : "Not analyzed");
+    setTxt("dash-ai-income", formatMoney(totalIncome) + " " + sym);
+    setTxt("dash-ai-expenses", formatMoney(totalExpenses) + " " + sym);
+    setTxt("dash-ai-net", formatMoney(totalIncome - totalExpenses) + " " + sym);
+    setTxt("dash-ai-savings", savRate.toFixed(1) + "%");
+    setTxt("dash-ai-budget", bLimit > 0 ? bUsed + "%" : "No limit");
+    setTxt("dash-ai-top", topName);
+    // Small corner pie chart (expense distribution)
+    const pieCanvas = document.getElementById("dash-ai-pie");
+    if (pieCanvas && typeof Chart !== "undefined") {
+      const labels = [], data = [], colors = ["#E4F993", "#818CF8", "#60A5FA", "#F87171", "#D9F99D", "#A5B4FC", "#93C5FD", "#FCA5A5"];
+      Object.entries(catSpend).sort((a, b) => b[1] - a[1]).forEach(([cid, amt], i) => {
+        labels.push((appState.categories.find(c => c.id === cid) || {}).name || "Other");
+        data.push(amt); colors.push(colors[i % colors.length]);
+      });
+      if (window._dashAiChart) { window._dashAiChart.destroy(); window._dashAiChart = null; }
+      if (data.length) {
+        window._dashAiChart = new Chart(pieCanvas.getContext("2d"), {
+          type: "doughnut",
+          data: { labels, datasets: [{ data, backgroundColor: colors, borderWidth: 2, borderColor: document.documentElement.classList.contains("dark") ? "#1F1E24" : "#ffffff" }] },
+          options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { display: false } } }
+        });
+      }
+    }
+    const tipEl = document.getElementById("dash-ai-tip");
+    if (tipEl) {
+      let tip = "Add transactions to get AI insights.";
+      if (appState.transactions.length) {
+        if (bLimit > 0 && bUsed >= 100) tip = `Budget exceeded (${bUsed}%). Review your limits.`;
+        else if (savRate < 0) tip = "Spending exceeds income — try to reduce outflows.";
+        else if (topEntry) tip = `${topName} is your top category (${Math.round((topEntry[1] / (totalExpenses || 1)) * 100)}% of spending).`;
+        else tip = "You're doing well — keep it up!";
+      }
+      tipEl.innerText = tip;
+    }
+  }
+
+  // Chart card details (Expenses by Category + Cash Flow)
+  const catDetail = document.getElementById("category-detail");
+  if (catDetail) {
+    const entries = Object.entries(categorySpending).sort((a, b) => b[1] - a[1]);
+    const topE = entries[0];
+    const topName = topE ? ((appState.categories.find(c => c.id === topE[0]) || {}).name || "Other") : "—";
+    const count = entries.length;
+    catDetail.innerHTML = `
+      <div class="flex justify-between"><span>Total spent</span><span class="font-bold text-slate-700 dark:text-slate-200">${formatMoney(totalExpenses)} ${sym}</span></div>
+      <div class="flex justify-between"><span>Top category</span><span class="font-bold text-slate-700 dark:text-slate-200">${escapeHtml(topName)}</span></div>
+      <div class="flex justify-between"><span>Categories used</span><span class="font-bold text-slate-700 dark:text-slate-200">${count}</span></div>`;
+  }
+  const cfDetail = document.getElementById("cashflow-detail");
+  if (cfDetail) {
+    const net = totalIncome - totalExpenses;
+    const cell = (label, val, color) => `<div class="p-2 rounded-lg bg-slate-50 dark:bg-slate-800"><p class="text-[9px] uppercase font-bold text-slate-400">${label}</p><p class="text-xs font-bold text-${color}-600 dark:text-${color}-300">${val}</p></div>`;
+    cfDetail.innerHTML = cell("Income", formatMoney(totalIncome) + " " + sym, "lime") + cell("Expenses", formatMoney(totalExpenses) + " " + sym, "coral") + cell("Net", formatMoney(net) + " " + sym, "lavender");
+  }
+
   // Populate stat card expandable breakdown summaries
   const incomeBreakdown = appState.categories
     .filter(c => c.type === "income")
@@ -1825,7 +1898,7 @@ function renderBudgets() {
       <div class="mt-4 pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between text-xs">
         <span class="text-slate-400">${limit > spent ? formatMoney(limit - spent) + ' ' + getCurrencySymbol() + ' left' : '0.00 left'}</span>
         <div class="flex items-center gap-3">
-          <button onclick="promptEditCategoryBudget('${cat.id}')" class="text-brand-600 hover:underline font-semibold">
+          <button onclick="promptEditCategoryBudget('${cat.id}')" class="text-brand-600 dark:text-white hover:underline font-semibold">
             Edit Limit
           </button>
           <button onclick="deleteCategory('${cat.id}')" title="Delete category" class="w-5 h-5 flex items-center justify-center rounded-full text-slate-400 hover:text-white hover:bg-rose-500 transition font-bold">✕</button>
@@ -3075,17 +3148,51 @@ function setupSpeechRecognition() {
       isRecordingVoice = false;
       document.getElementById("btn-mic-record").classList.remove("animate-pulse", "bg-rose-500");
       document.getElementById("voice-status-label").innerText = "Voice error: " + event.error;
+      stopVoiceVisualizer();
     };
 
     speechRecognizer.onend = () => {
       isRecordingVoice = false;
       document.getElementById("btn-mic-record").classList.remove("animate-pulse", "bg-rose-500");
+      stopVoiceVisualizer();
     };
   }
 }
 // ===== end setupSpeechRecognition (L2419) =====
 
 // ===== toggleVoiceRecording (L2423-L2433) =====
+// --- LIVE VOICE VISUALIZER ---
+let _viz = null;
+function startVoiceVisualizer(stream) {
+  const el = document.getElementById("voice-visualizer");
+  if (!el) return;
+  el.classList.remove("hidden");
+  el.innerHTML = "";
+  for (let i = 0; i < 7; i++) { const b = document.createElement("span"); b.className = "vbar"; el.appendChild(b); }
+  const bars = [...el.querySelectorAll(".vbar")];
+  if (!stream) { bars.forEach(b => b.classList.add("animate-pulse")); return; }
+  try {
+    const AC = window.AudioContext || window.webkitAudioContext;
+    const ctx = new AC();
+    const analyser = ctx.createAnalyser();
+    analyser.fftSize = 64;
+    ctx.createMediaStreamSource(stream).connect(analyser);
+    const data = new Uint8Array(analyser.frequencyBinCount);
+    _viz = { ctx, raf: null };
+    const loop = () => {
+      analyser.getByteFrequencyData(data);
+      bars.forEach((b, i) => { b.style.height = (15 + (data[i] / 255) * 85) + "%"; });
+      _viz.raf = requestAnimationFrame(loop);
+    };
+    loop();
+  } catch (e) { bars.forEach(b => b.classList.add("animate-pulse")); }
+}
+function stopVoiceVisualizer() {
+  if (_viz) { cancelAnimationFrame(_viz.raf); try { _viz.ctx.close(); } catch (e) {} _viz = null; }
+  const el = document.getElementById("voice-visualizer");
+  if (el) { el.classList.add("hidden"); el.innerHTML = ""; }
+}
+
 function toggleVoiceRecording() {
   if (!speechRecognizer) {
     alert("Web Speech API is not supported in this browser. Please use the instant sample voice buttons below!");
@@ -3093,8 +3200,10 @@ function toggleVoiceRecording() {
   }
   if (!isRecordingVoice) {
     speechRecognizer.start();
+    startVoiceVisualizer(null);
   } else {
     speechRecognizer.stop();
+    stopVoiceVisualizer();
   }
 }
 // ===== end toggleVoiceRecording (L2433) =====
@@ -3109,6 +3218,7 @@ function testVoicePhrase(phrase) {
 async function toggleAudioRecording() {
   if (mediaRecorder && mediaRecorder.state === "recording") {
     mediaRecorder.stop();
+    stopVoiceVisualizer();
     return;
   }
   if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
@@ -3128,10 +3238,12 @@ async function toggleAudioRecording() {
     };
     mediaRecorder.onstop = async () => {
       stream.getTracks().forEach(track => track.stop());
+      stopVoiceVisualizer();
       const blob = new Blob(mediaRecorderChunks, { type: mediaRecorder.mimeType || "audio/webm" });
       await analyzeVoiceAudioBlob(blob);
     };
     mediaRecorder.start();
+    startVoiceVisualizer(stream);
     document.getElementById("btn-audio-record").innerText = "Stop & Analyze";
     document.getElementById("voice-status-label").innerText = "Recording... Maximum 5 minutes";
   } catch (err) {
@@ -3155,42 +3267,75 @@ async function handleVoiceAudioFile(event) {
 // ===== end handleVoiceAudioFile (L2488) =====
 
 // ===== analyzeVoiceAudioBlob (L2492-L2532) =====
+// Map a parsed category (id or name) to a valid select option.
+function setVoiceCategory(cat) {
+  const sel = document.getElementById("voice-res-category");
+  if (!sel || !cat) return;
+  const val = String(cat).toLowerCase().trim();
+  const byValue = [...sel.options].find(o => o.value.toLowerCase() === val);
+  if (byValue) { sel.value = byValue.value; return; }
+  const byName = [...sel.options].find(o => o.text.toLowerCase().includes(val) || val.includes(o.value.toLowerCase()));
+  if (byName) sel.value = byName.value;
+}
+
 async function analyzeVoiceAudioBlob(blob) {
   if (mediaRecorder && mediaRecorder.state === "inactive") {
     document.getElementById("btn-audio-record").innerText = "Record & Analyze";
   }
-
   const durationSeconds = mediaRecorderStartedAt ? (Date.now() - mediaRecorderStartedAt) / 1000 : 0;
-  if (durationSeconds > 300) {
-    showToast("Audio recordings must be five minutes or shorter.");
-    return;
-  }
+  if (durationSeconds > 300) { showToast("Audio recordings must be five minutes or shorter."); return; }
 
   document.getElementById("voice-review-container").classList.remove("hidden");
   document.getElementById("voice-status-label").innerText = "Transcribing and analyzing audio...";
+  populateCategorySelect("voice-res-category", "expense");
 
   const reader = new FileReader();
   reader.onload = async () => {
     const dataUrl = reader.result;
+    const commaIdx = dataUrl.indexOf(",");
+    const base64 = commaIdx !== -1 ? dataUrl.slice(commaIdx + 1) : dataUrl;
     const mimeType = blob.type || "audio/webm";
-    try {
-      const res = await fetch('/api/ai/voice-audio', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
-          audioBase64: dataUrl,
-          mimeType,
-          today: new Date().toISOString().split("T")[0]
-        })
-      });
-      if (!res.ok) throw new Error(`Audio analysis failed (${res.status})`);
-      const json = await res.json();
-      if (!json.success || !json.data) throw new Error(json.error || "Empty audio analysis response");
-      applyVoiceParsedResult(json.data, json.model || "Gemini");
-    } catch (err) {
-      console.error("Voice audio analysis failed:", err);
-      document.getElementById("voice-status-label").innerText = "Audio could not be analyzed. Use the text dictation mode.";
-      showToast("Audio analysis is unavailable. Check smart capture configuration.");
+    const today = new Date().toISOString().split("T")[0];
+    let parsed = null;
+    let model = "Gemini";
+
+    // 1. Local Node server (if running)
+    const isLocalServer = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.port === "3000");
+    if (isLocalServer) {
+      try {
+        const res = await fetch('/api/ai/voice-audio', {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ audioBase64: dataUrl, mimeType, today })
+        });
+        if (res.ok) { const json = await res.json(); if (json.success && json.data) { parsed = json.data; model = json.model || model; } }
+      } catch (e) { /* fall through */ }
+    }
+
+    // 2. Direct Gemini (user key or secure proxy) — works on static hosting
+    if (!parsed && hasGeminiAccess()) {
+      try {
+        const prompt = `Transcribe this audio and extract the transaction. Return ONLY JSON: {"transcript":"what was said","merchant":"short merchant or description","amount":0.00,"category":"one of food, groceries, transport, utilities, education, entertainment, shopping, health, other","date":"YYYY-MM-DD","type":"expense"}`;
+        const res = await fetch(geminiUrl('gemini-3.5-flash-lite'), {
+          method: 'POST', headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType, data: base64 } }] }],
+            generationConfig: { responseMimeType: 'application/json' }
+          })
+        });
+        if (res.ok) {
+          const json = await res.json();
+          const raw = json.candidates?.[0]?.content?.parts?.[0]?.text || "{}";
+          const cleaned = raw.trim().replace(/^```json/, '').replace(/^```/, '').replace(/```$/, '').trim();
+          parsed = JSON.parse(cleaned);
+        }
+      } catch (e) { console.warn("Direct audio Gemini failed:", e); }
+    }
+
+    if (parsed) {
+      applyVoiceParsedResult(parsed, model);
+    } else {
+      document.getElementById("voice-status-label").innerText = "Audio could not be analyzed. Type the phrase instead.";
+      showToast("Audio analysis unavailable — use text dictation.");
     }
   };
   reader.onerror = () => showToast("Unable to read the selected audio file.");
@@ -3205,7 +3350,7 @@ function applyVoiceParsedResult(parsed, modelName) {
   voiceParsedType = parsed.type === "income" ? "income" : "expense";
   document.getElementById("voice-transcript-text").innerText = `"${transcript}"`;
   document.getElementById("voice-res-amount").value = parsed.amount || 0;
-  if (parsed.category) document.getElementById("voice-res-category").value = parsed.category;
+  setVoiceCategory(parsed.category);
   document.getElementById("voice-res-desc").value = parsed.merchant || transcript;
   document.getElementById("voice-status-label").innerText = `AI recognized (${modelName})! Review before saving:`;
   showToast("Voice audio transcribed and parsed with AI!");
@@ -3213,12 +3358,54 @@ function applyVoiceParsedResult(parsed, modelName) {
 // ===== end applyVoiceParsedResult (L2546) =====
 
 // ===== parseVoicePhrase (L2550-L2604) =====
+// Detect a budget-setting phrase (e.g., "set dining budget to 500").
+function tryParseBudgetVoice(text) {
+  const t = String(text).toLowerCase();
+  if (!/(budget|limit|ceiling)/.test(t)) return null;
+  if (!/(set|make|change|update|put|assign|increase|decrease)/.test(t)) return null;
+  const numMatch = String(text).match(/(\d+(\.\d+)?)/);
+  if (!numMatch) return null;
+  const amount = parseFloat(numMatch[1]);
+  if (!(amount > 0)) return null;
+  let catId = null;
+  if (/dining|restaurant|food|cafe|café|coffee|meal|dinner|lunch|breakfast/.test(t)) catId = "food";
+  else if (/grocer|supermarket|market|vegetable|fruit/.test(t)) catId = "groceries";
+  else if (/transport|fuel|taxi|uber|gas|petrol|commute/.test(t)) catId = "transport";
+  else if (/utilit|wifi|wi-fi|internet|electric|water|phone bill/.test(t)) catId = "utilities";
+  else if (/education|book|tuition|school|course|study/.test(t)) catId = "education";
+  else if (/entertain|movie|cinema|game|concert/.test(t)) catId = "entertainment";
+  else if (/shop|clothes|clothing|amazon|shoes/.test(t)) catId = "shopping";
+  return { amount, catId };
+}
+
 async function parseVoicePhrase(transcript) {
   document.getElementById("voice-review-container").classList.remove("hidden");
   document.getElementById("voice-transcript-text").innerText = `"${transcript}"`;
   document.getElementById("voice-status-label").innerText = "Analyzing your voice...";
 
   populateCategorySelect("voice-res-category", "expense");
+
+  // Budget intent? (e.g., "set dining budget to 500")
+  const budgetIntent = tryParseBudgetVoice(transcript);
+  if (budgetIntent && budgetIntent.amount > 0) {
+    const sar = convertToSAR(budgetIntent.amount, appState.user.currency || "SAR");
+    let appliedCat = false;
+    if (budgetIntent.catId) {
+      const cat = appState.categories.find(c => c.id === budgetIntent.catId && c.type === "expense");
+      if (cat) {
+        cat.budget = sar; appliedCat = true;
+        showToast(`${cat.name} budget set to ${formatMoney(budgetIntent.amount)} ${getCurrencySymbol()}`);
+      }
+    }
+    if (!appliedCat) {
+      // Category not recognized → set the global monthly budget ceiling
+      appState.globalBudget = sar;
+      showToast(`Monthly budget ceiling set to ${formatMoney(budgetIntent.amount)} ${getCurrencySymbol()}`);
+    }
+    saveState(); renderBudgets(); renderDashboard();
+    closeModal("modal-voice");
+    return;
+  }
 
   const isLocalServer = (window.location.hostname === "localhost" || window.location.hostname === "127.0.0.1" || window.location.port === "3000");
 
@@ -3238,10 +3425,10 @@ async function parseVoicePhrase(transcript) {
         if (resJson.success && resJson.data) {
           const parsed = resJson.data;
           document.getElementById("voice-res-amount").value = parsed.amount || 50.0;
-          if (parsed.category) {
-            document.getElementById("voice-res-category").value = parsed.category;
-          }
+          setVoiceCategory(parsed.category);
           document.getElementById("voice-res-desc").value = parsed.merchant || transcript;
+          if (parsed.type) voiceParsedType = parsed.type === "income" ? "income" : "expense";
+          if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.date || "")) voiceParsedDate = parsed.date;
           document.getElementById("voice-status-label").innerText = `AI recognized (${resJson.model})! Review before saving:`;
           showToast("Voice phrase parsed with AI NLP!");
           return;
@@ -3285,10 +3472,10 @@ Return ONLY valid raw JSON.`;
         const parsed = JSON.parse(cleaned);
 
         document.getElementById("voice-res-amount").value = parsed.amount || 50.0;
-        if (parsed.category) {
-          document.getElementById("voice-res-category").value = parsed.category;
-        }
+        setVoiceCategory(parsed.category);
         document.getElementById("voice-res-desc").value = parsed.merchant || transcript;
+        if (parsed.type) voiceParsedType = parsed.type === "income" ? "income" : "expense";
+        if (/^\d{4}-\d{2}-\d{2}$/.test(parsed.date || "")) voiceParsedDate = parsed.date;
         document.getElementById("voice-status-label").innerText = "Smart analysis complete. Review before saving:";
         showToast("Voice phrase analyzed!");
         return;
@@ -3308,9 +3495,9 @@ Return ONLY valid raw JSON.`;
     if (numberMatch) amount = parseFloat(numberMatch[0]);
 
     const text = transcript.toLowerCase();
-    if (text.includes("dinner") || text.includes("lunch") || text.includes("breakfast") || text.includes("coffee") || text.includes("food") || text.includes("restaurant")) {
+    if (text.includes("dining") || text.includes("dinner") || text.includes("lunch") || text.includes("breakfast") || text.includes("coffee") || text.includes("cafe") || text.includes("food") || text.includes("restaurant") || text.includes("meal")) {
       category = "food";
-      desc = text.includes("coffee") ? "Coffee" : "Dining Out";
+      desc = text.includes("coffee") || text.includes("cafe") ? "Cafe / Coffee" : "Dining Out";
     } else if (text.includes("grocery") || text.includes("supermarket") || text.includes("market") || text.includes("fruit")) {
       category = "groceries";
       desc = "Groceries";
@@ -3323,8 +3510,10 @@ Return ONLY valid raw JSON.`;
     }
 
     document.getElementById("voice-res-amount").value = amount;
-    document.getElementById("voice-res-category").value = category;
+    setVoiceCategory(category);
     document.getElementById("voice-res-desc").value = desc;
+    voiceParsedType = "expense";
+    voiceParsedDate = new Date().toISOString().split("T")[0];
     document.getElementById("voice-status-label").innerText = "Voice recognized (Local Mode)! Review before saving:";
 }
 
@@ -3521,6 +3710,7 @@ ${JSON.stringify({
   }
 
     // 1. Health Score & Ring
+    renderAiPie(categorySpending);
     const scoreEl = document.getElementById("ai-health-score");
     const statusEl = document.getElementById("ai-health-status");
     const ringEl = document.getElementById("ai-score-ring");
@@ -3585,6 +3775,7 @@ ${JSON.stringify({
       }
     }
 
+    renderDashAiResult(audit);
     showToast("Financial insights updated!");
   } catch (err) {
     console.error("AI Advisor error:", err);
@@ -3596,6 +3787,66 @@ ${JSON.stringify({
     }
   }
 }
+
+// ===== renderAiPie (L?) =====
+function renderAiPie(categorySpending) {
+  const canvas = document.getElementById("ai-pie");
+  if (!canvas || typeof Chart === "undefined") return;
+  const colors = ["#E4F993", "#818CF8", "#60A5FA", "#F87171", "#D9F99D", "#A5B4FC", "#93C5FD", "#FCA5A5"];
+  const labels = [], data = [], bg = [];
+  Object.entries(categorySpending || {}).sort((a, b) => b[1] - a[1]).forEach(([cid, amt], i) => {
+    labels.push((appState.categories.find(c => c.id === cid) || {}).name || "Other");
+    data.push(amt); bg.push(colors[i % colors.length]);
+  });
+  if (window._aiPie) { window._aiPie.destroy(); window._aiPie = null; }
+  if (!data.length) return;
+  const isDark = document.documentElement.classList.contains("dark");
+  window._aiPie = new Chart(canvas.getContext("2d"), {
+    type: "doughnut",
+    data: { labels, datasets: [{ data, backgroundColor: bg, borderWidth: 2, borderColor: isDark ? "#1F1E24" : "#ffffff" }] },
+    options: { responsive: true, maintainAspectRatio: false, cutout: "62%", plugins: { legend: { display: false } } }
+  });
+  const legend = document.getElementById("ai-pie-legend");
+  const total = data.reduce((a, b) => a + b, 0) || 1;
+  const order = labels.map((l, i) => ({ l, pct: Math.round((data[i] / total) * 100) })).sort((a, b) => b.pct - a.pct).slice(0, 5);
+  if (legend) {
+    legend.innerHTML = order.map(o => `
+      <div class="flex items-center justify-between gap-1 text-[9px]">
+        <span class="truncate text-slate-500 dark:text-slate-400">${escapeHtml(o.l)}</span>
+        <span class="font-bold text-slate-700 dark:text-slate-200">${o.pct}%</span>
+      </div>`).join("");
+  }
+}
+// ===== end renderAiPie =====
+
+// ===== renderDashAiResult (L?) =====
+function renderDashAiResult(audit) {
+  if (!audit) return;
+  const score = audit.healthScore != null ? audit.healthScore : "—";
+  const status = audit.healthStatus || "Not analyzed";
+  const summary = audit.executiveSummary || "";
+  const insights = audit.keyInsights || [];
+  const actions = audit.recommendations || [];
+  const alerts = audit.budgetAlerts || [];
+
+  const ringEl = document.getElementById("dash-ai-score-ring");
+  if (ringEl) { ringEl.innerText = score; ringEl.className = "text-xl font-black " + (score !== "—" ? "text-lavender-600 dark:text-lavender-300" : "text-slate-400"); }
+  const statusEl = document.getElementById("dash-ai-status");
+  if (statusEl) statusEl.innerText = status;
+  const sumEl = document.getElementById("dash-ai-summary");
+  if (sumEl) sumEl.innerText = summary || "No summary available.";
+  const insEl = document.getElementById("dash-ai-insights");
+  if (insEl) insEl.innerHTML = insights.map(i => `<li class="flex items-start"><span class="text-lime-600 mr-1.5 font-bold">•</span>${escapeHtml(i)}</li>`).join("") || "<li class='text-slate-400'>—</li>";
+  const actEl = document.getElementById("dash-ai-actions");
+  if (actEl) actEl.innerHTML = actions.map((a, i) => `<li class="flex items-start"><span class="text-amber-500 mr-1.5 font-bold">${i + 1}.</span>${escapeHtml(a)}</li>`).join("") || "<li class='text-slate-400'>—</li>";
+  const alEl = document.getElementById("dash-ai-alerts");
+  if (alEl) {
+    if (alerts.length) { alEl.classList.remove("hidden"); alEl.innerText = alerts.join(" • "); }
+    else alEl.classList.add("hidden");
+  }
+  if (typeof lucide !== "undefined") lucide.createIcons();
+}
+// ===== end renderDashAiResult =====
 
 // Check AI Service Connectivity
 // ===== checkAiStatus (L2914-L2929) =====
@@ -3822,52 +4073,105 @@ function renderAiInsights() {
     }
   });
 
-  const insights = [
-    {
-      type: "observation",
-      title: "Food & Dining Concentration",
-      desc: `Dining expenses account for ${Math.round(((categorySpending["food"] || 0) / (totalExpenses || 1)) * 100)}% of your total outflows this month. Preparing meal plans on campus could save approximately 250 ${getCurrencySymbol()} monthly.`,
-      icon: "coffee",
-      badge: "Spending Pattern"
-    },
-    {
-      type: "alert",
-      title: "Category Threshold Warning: Groceries",
-      desc: `Your grocery expenditure is nearing 99% of its allocated limit for September. Consider postponing non-essential household purchases until the next billing cycle.`,
-      icon: "alert-triangle",
-      badge: "Budget Pace"
-    },
-    {
-      type: "positive",
-      title: "Savings Velocity On Track",
-      desc: `You have saved ${(totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome * 100).toFixed(1) : 0)}% of your gross income this cycle. At this pace, your 'New Laptop for Capstone' goal will be reached 3 weeks ahead of deadline.`,
-      icon: "trending-up",
-      badge: "Goal Forecast"
-    }
-  ];
+  const criteria = window._aiCriteria || "overall";
+  const sym = getCurrencySymbol();
+  const topEntry = Object.entries(categorySpending).sort((a, b) => b[1] - a[1])[0];
+  const topName = topEntry ? ((appState.categories.find(c => c.id === topEntry[0]) || {}).name || "Other") : "—";
+  const topAmt = topEntry ? topEntry[1] : 0;
+  const savingsRate = totalIncome > 0 ? ((totalIncome - totalExpenses) / totalIncome) * 100 : 0;
+  const budgetLimit = appState.globalBudget || 0;
+  const budgetPct = budgetLimit > 0 ? Math.round((totalExpenses / budgetLimit) * 100) : 0;
 
-  insights.forEach(item => {
+  const miniStat = (label, val, color) => `
+    <div class="p-3 rounded-xl bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700">
+      <p class="text-[10px] uppercase font-bold text-slate-400">${label}</p>
+      <p class="text-base font-bold text-${color}-600 dark:text-${color}-300 mt-0.5">${val}</p>
+    </div>`;
+
+  const allInsights = [
+    { crit: "spending", icon: "coffee", badge: "Spending Pattern", title: "Top Category: " + topName, desc: `${topName} is your largest expense category at ${formatMoney(topAmt)} ${sym} (${Math.round((topAmt / (totalExpenses || 1)) * 100)}% of outflows).` },
+    { crit: "budget", icon: "alert-triangle", badge: "Budget Pace", title: "Budget Usage", desc: `You have used ${formatMoney(totalExpenses)} ${sym} of your ${formatMoney(budgetLimit)} ${sym} global budget (${budgetPct}%).` },
+    { crit: "savings", icon: "trending-up", badge: "Goal Forecast", title: "Savings Rate", desc: `You saved ${savingsRate.toFixed(1)}% of your income this cycle. ${savingsRate >= 20 ? "Great pace!" : "Try to save at least 20%."}` },
+    { crit: "overall", icon: "sparkles", badge: "Overview", title: "Cash Flow Summary", desc: `Income ${formatMoney(totalIncome)} ${sym}, expenses ${formatMoney(totalExpenses)} ${sym}, net ${formatMoney(totalIncome - totalExpenses)} ${sym}.` }
+  ];
+  const shown = criteria === "overall" ? allInsights : allInsights.filter(i => i.crit === criteria);
+
+  container.innerHTML = `
+    <div class="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+      <div class="flex items-center gap-2">
+        <i data-lucide="sliders" class="w-4 h-4 text-lavender-600"></i>
+        <span class="text-xs font-bold text-slate-700 dark:text-slate-200">Analysis criteria</span>
+      </div>
+      <select id="ai-criteria" onchange="setAiCriteria(this.value)" class="px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-xs font-semibold text-slate-700 dark:text-slate-200">
+        <option value="overall" ${criteria === "overall" ? "selected" : ""}>Overall</option>
+        <option value="spending" ${criteria === "spending" ? "selected" : ""}>Spending</option>
+        <option value="budget" ${criteria === "budget" ? "selected" : ""}>Budget</option>
+        <option value="savings" ${criteria === "savings" ? "selected" : ""}>Savings</option>
+      </select>
+    </div>
+    <div class="grid grid-cols-2 md:grid-cols-4 gap-3">
+      ${miniStat("Income", formatMoney(totalIncome) + " " + sym, "lime")}
+      ${miniStat("Expenses", formatMoney(totalExpenses) + " " + sym, "coral")}
+      ${miniStat("Net", formatMoney(totalIncome - totalExpenses) + " " + sym, "lavender")}
+      ${miniStat("Savings Rate", savingsRate.toFixed(1) + "%", "cobalt")}
+    </div>
+    <div id="ai-insight-list" class="space-y-4"></div>
+  `;
+
+  const listEl = document.getElementById("ai-insight-list");
+  shown.forEach(item => {
     const card = document.createElement("div");
     card.className = "p-5 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 shadow-sm flex items-start space-x-4";
     card.innerHTML = `
-      <div class="w-10 h-10 rounded-xl bg-amber-50 dark:bg-amber-950/40 text-amber-600 flex items-center justify-center flex-shrink-0 mt-0.5">
+      <div class="w-10 h-10 rounded-xl bg-lavender-50 dark:bg-lavender-500/15 text-lavender-600 flex items-center justify-center flex-shrink-0 mt-0.5">
         <i data-lucide="${item.icon}" class="w-5 h-5"></i>
       </div>
       <div class="flex-1">
         <div class="flex items-center justify-between">
-          <h4 class="font-bold text-slate-900 dark:text-white text-sm">${item.title}</h4>
+          <h4 class="font-bold text-slate-900 dark:text-white text-sm">${escapeHtml(item.title)}</h4>
           <span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">${item.badge}</span>
         </div>
-        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${item.desc}</p>
-        <div class="mt-3 flex items-center space-x-3 text-xs">
-          <span class="text-[11px] text-slate-400">Human-in-the-loop: Non-binding suggestion</span>
-        </div>
+        <p class="text-xs text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">${escapeHtml(item.desc)}</p>
+        <div class="mt-3 text-[11px] text-slate-400">Non-binding suggestion — you stay in control.</div>
       </div>
     `;
-    container.appendChild(card);
+    listEl.appendChild(card);
   });
 
+  // Detailed extras: top category, budget usage, Do / Avoid
+  const bLimit = appState.globalBudget || 0;
+  const bUsed = bLimit > 0 ? Math.round((totalExpenses / bLimit) * 100) : 0;
+  const doList = [
+    "Track every expense daily",
+    bLimit > 0 ? `Keep spending under ${formatMoney(bLimit)} ${sym} (${bUsed}% used)` : "Set a global monthly budget",
+    savingsRate >= 20 ? "Maintain your 20%+ savings rate" : "Aim to save at least 20% of income",
+    topEntry ? `Review ${topName} spending` : "Categorize your expenses"
+  ];
+  const avoidList = [
+    topEntry ? `Overspending on ${topName}` : "Impulse purchases",
+    "Ignoring budget alerts",
+    savingsRate < 0 ? "Spending more than you earn" : "Unplanned large purchases"
+  ];
+  const extra = document.createElement("div");
+  extra.className = "grid grid-cols-1 md:grid-cols-2 gap-3";
+  extra.innerHTML = `
+    <div class="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+      <h4 class="font-bold text-sm text-lime-600 dark:text-lime-300 mb-2 flex items-center"><i data-lucide="check-circle" class="w-4 h-4 mr-1.5"></i> What to do</h4>
+      <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-400">${doList.map(d => `<li class="flex items-start"><span class="text-lime-600 mr-1.5 font-bold">•</span>${escapeHtml(d)}</li>`).join("")}</ul>
+    </div>
+    <div class="p-4 bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800">
+      <h4 class="font-bold text-sm text-coral-600 dark:text-coral-300 mb-2 flex items-center"><i data-lucide="x-circle" class="w-4 h-4 mr-1.5"></i> What to avoid</h4>
+      <ul class="space-y-1 text-xs text-slate-600 dark:text-slate-400">${avoidList.map(d => `<li class="flex items-start"><span class="text-coral-500 mr-1.5 font-bold">•</span>${escapeHtml(d)}</li>`).join("")}</ul>
+    </div>`;
+  container.appendChild(extra);
+
   lucide.createIcons();
+}
+
+// ===== setAiCriteria (L?) =====
+function setAiCriteria(v) {
+  window._aiCriteria = v;
+  renderAiInsights();
 }
 // ===== end renderAiInsights (L3183) =====
 
@@ -4048,30 +4352,31 @@ function openNewRecurringModal() {
 
 // ===== openAddCategoryBudgetModal (L3353-L3378) =====
 function openAddCategoryBudgetModal() {
-  const name = prompt("Create a category name:");
-  if (!name || !name.trim()) return;
-  const nameTrimmed = name.trim();
-  const duplicate = appState.categories.some(c => c.name.toLowerCase() === nameTrimmed.toLowerCase());
-  if (duplicate) {
+  document.getElementById("add-cat-name").value = "";
+  document.getElementById("add-cat-budget").value = "";
+  const cur = document.getElementById("add-cat-currency");
+  if (cur) cur.innerText = getCurrencySymbol();
+  openModal("modal-add-category");
+  setTimeout(() => { const el = document.getElementById("add-cat-name"); if (el) el.focus(); }, 60);
+}
+
+function saveAddCategory() {
+  const name = document.getElementById("add-cat-name").value.trim();
+  if (!name) { showToast("Enter a category name."); return; }
+  if (appState.categories.some(c => c.name.toLowerCase() === name.toLowerCase())) {
     showToast("A category with that name already exists.");
     return;
   }
-  const budgetInput = prompt(`Monthly budget limit for "${nameTrimmed}" (0 for no limit):`, "0");
-  const budget = Math.max(0, parseFloat(budgetInput) || 0);
-  const id = `${nameTrimmed.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-4)}`;
-  appState.categories.push({
-    id,
-    name: nameTrimmed,
-    type: "expense",
-    budget,
-    icon: "tag",
-    color: "#6366f1"
-  });
+  const budget = Math.max(0, parseFloat(document.getElementById("add-cat-budget").value) || 0);
+  const sarBudget = convertToSAR(budget, appState.user.currency || "SAR");
+  const id = `${name.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "")}-${Date.now().toString().slice(-4)}`;
+  appState.categories.push({ id, name, type: "expense", budget: sarBudget, icon: "tag", color: "#818CF8" });
   saveState();
+  closeModal("modal-add-category");
   renderBudgets();
   renderTransactionsTable();
   initCategoriesDropdowns();
-  showToast(`${nameTrimmed} category created.`);
+  showToast(`${name} category created.`);
 }
 // ===== end openAddCategoryBudgetModal (L3378) =====
 

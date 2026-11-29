@@ -401,6 +401,13 @@
     .page-enter {
       animation: sbs-page-enter 0.38s cubic-bezier(.22, 1, .36, 1) both;
     }
+    .vbar {
+      width: 6px;
+      border-radius: 9999px;
+      height: 20%;
+      background: linear-gradient(180deg, #E4F993, #818CF8);
+      transition: height 0.08s linear;
+    }
     .onboard-highlight {
       position: relative;
       z-index: 85;
@@ -596,7 +603,7 @@
             </div>
             <div class="sidebar-brand-text">
               <h1 class="font-bold text-lg leading-tight tracking-tight">SuperBudget</h1>
-              <span class="sidebar-badge text-xs font-semibold px-1.5 py-0.5 rounded">SBS v2.4</span>
+              <span class="sidebar-badge text-xs font-semibold px-1.5 py-0.5 rounded">SBS v3.0.7</span>
             </div>
           </div>
           <button onclick="toggleSidebarPin()" title="Pin Sidebar Open" class="sidebar-toggle-icon text-slate-400 hover:text-slate-600 dark:hover:text-white p-1">
@@ -604,23 +611,15 @@
           </button>
         </div>
 
-        <!-- New / Home Button -->
-        <div class="px-3 pt-3">
-          <button onclick="navigateTo('dashboard')" title="Go to Dashboard" class="sidebar-new-btn w-full flex items-center justify-center space-x-2 px-3 py-2.5 rounded-xl accent-gloss hover:brightness-105 font-bold text-sm transition active:scale-95">
-            <i data-lucide="plus" class="w-4 h-4"></i>
-            <span>New Entry</span>
-          </button>
-        </div>
-
         <!-- Navigation Links -->
         <nav class="p-3 space-y-1">
-          <button onclick="navigateTo('data-input')" id="nav-data-input" class="nav-item flex items-center w-full px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60">
-            <i data-lucide="scan-line" class="w-4 h-4 mr-3"></i>
-            <span class="sidebar-label">Data Input</span>
-          </button>
           <button onclick="navigateTo('dashboard')" id="nav-dashboard" class="nav-item active flex items-center w-full px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-brand-600 bg-brand-50 dark:bg-brand-900/30 dark:text-brand-400">
             <i data-lucide="layout-dashboard" class="w-4 h-4 mr-3"></i>
             <span class="sidebar-label">Dashboard</span>
+          </button>
+          <button onclick="navigateTo('data-input')" id="nav-data-input" class="nav-item flex items-center w-full px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60">
+            <i data-lucide="scan-line" class="w-4 h-4 mr-3"></i>
+            <span class="sidebar-label">Data Input</span>
           </button>
           <button onclick="navigateTo('transactions')" id="nav-transactions" class="nav-item flex items-center w-full px-3.5 py-2.5 rounded-lg text-sm font-medium transition-all text-slate-600 hover:text-slate-900 hover:bg-slate-100 dark:text-slate-400 dark:hover:text-white dark:hover:bg-slate-800/60">
             <i data-lucide="arrow-left-right" class="w-4 h-4 mr-3"></i>
@@ -912,90 +911,51 @@
             </button>
           </div>
 
-          <!-- ==================== AI FINANCIAL ADVISOR & SPENDING AUDIT CARD ==================== -->
-          <div class="premium-card bg-gradient-to-br from-lavender-50/70 via-white to-lime-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-lavender-600/10 rounded-2xl border border-lavender-100 dark:border-lavender-600/30 shadow-sm p-5 space-y-4">
-            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-lavender-100/60 dark:border-slate-800">
-              <div class="flex items-center space-x-3">
-                <div class="w-10 h-10 rounded-xl bg-gradient-to-tr from-lavender-500 to-lavender-400 text-[#1E1F22] flex items-center justify-center shadow-md shadow-lavender-400/30">
-                  <i data-lucide="sparkles" class="w-5 h-5"></i>
+          <!-- AI Financial Advisor (detailed — shown only when AI is enabled) -->
+          <div id="dashboard-ai-card" class="premium-card bg-gradient-to-br from-lavender-50/70 via-white to-lime-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-lavender-600/10 rounded-2xl border border-lavender-100 dark:border-lavender-600/30 shadow-sm p-5 space-y-3">
+            <div class="flex items-center justify-between">
+              <div class="flex items-center gap-2">
+                <div class="w-8 h-8 rounded-lg accent-gloss flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-4 h-4"></i>
                 </div>
-                <div>
-                  <div class="flex items-center space-x-2">
-                    <h3 class="font-bold text-slate-900 dark:text-white text-base">AI Financial Advisor & Spending Audit</h3>
-                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-violet-100 dark:bg-violet-950 text-violet-700 dark:text-violet-300 border border-violet-200 dark:border-violet-800">
-                      Smart insights
-                    </span>
-                  </div>
-                  <p class="text-xs text-slate-500 dark:text-slate-400">Real-time intelligent analysis of your income, expenses, and budget limits</p>
-                </div>
+                <h3 class="font-bold text-slate-900 dark:text-white text-sm">AI Financial Advisor</h3>
+                <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lavender-100 text-lavender-700">v3.0.7</span>
               </div>
-              <button id="btn-run-ai-audit" onclick="generateAiAdvisorAudit()" class="flex items-center justify-center space-x-2 px-4 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-violet-600 hover:from-indigo-700 hover:to-violet-700 text-white font-semibold text-xs shadow-md shadow-indigo-500/20 transition active:scale-95">
-                <i data-lucide="sparkles" class="w-4 h-4"></i>
-                <span id="btn-run-ai-audit-text">Analyze finances</span>
-              </button>
+              <div class="flex items-center gap-2">
+                <button onclick="generateAiAdvisorAudit()" class="flex items-center space-x-1 px-3 py-1.5 rounded-lg accent-gloss hover:brightness-105 font-bold text-[11px] transition active:scale-95">
+                  <i data-lucide="sparkles" class="w-3 h-3"></i><span>Analyze</span>
+                </button>
+                <button onclick="navigateTo('ai-insights')" class="flex items-center space-x-1 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-[11px] transition active:scale-95">
+                  <span>Open Advisor</span><i data-lucide="chevron-right" class="w-3 h-3"></i>
+                </button>
+              </div>
             </div>
-
-            <!-- AI Advisor Content Grid -->
-            <div id="ai-advisor-content" class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
-              
-              <!-- Health Score Meter -->
+            <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
               <div class="bg-white/80 dark:bg-slate-800/80 backdrop-blur rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col items-center justify-center text-center">
-                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Financial Health Score</span>
-                <div class="relative w-20 h-20 flex items-center justify-center my-1">
-                  <div id="ai-score-ring" class="w-20 h-20 rounded-full border-4 border-slate-200 flex items-center justify-center bg-slate-50">
-                    <span id="ai-health-score" class="text-2xl font-black text-slate-400">—</span>
-                  </div>
+                <span class="text-[10px] font-bold uppercase tracking-wider text-slate-400">Financial Health Score</span>
+                <div class="w-16 h-16 rounded-full border-4 border-slate-200 dark:border-slate-700 flex items-center justify-center bg-slate-50 dark:bg-slate-800 my-1">
+                  <span id="dash-ai-score-ring" class="text-xl font-black text-slate-400">—</span>
                 </div>
-                <span id="ai-health-status" class="mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500">
-                  Not analyzed
-                </span>
-                <p class="text-[10px] text-slate-400 mt-1">Based on monthly budget adherence</p>
+                <span id="dash-ai-status" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-100 text-slate-500">Not analyzed</span>
+                <p class="text-[9px] text-slate-400 mt-1">Based on monthly budget adherence</p>
               </div>
-
-              <!-- Executive Summary & Insights (3 Cols) -->
-              <div class="md:col-span-3 space-y-3">
-                <!-- Summary Banner -->
-                <div class="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                  <span class="text-indigo-600 dark:text-indigo-400 font-bold flex items-center mb-1">
-                    <i data-lucide="brain-circuit" class="w-3.5 h-3.5 mr-1.5"></i> Executive AI Summary
-                  </span>
-                  <p id="ai-executive-summary" class="text-slate-700 dark:text-slate-300 leading-relaxed">
-                    Choose <strong>"Analyze finances"</strong> to create a personalized overview using your transactions, savings goals, and budget limits.
-                  </p>
+              <div class="md:col-span-3 space-y-2">
+                <div class="p-3 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                  <span class="text-lavender-600 dark:text-lavender-300 font-bold flex items-center mb-1"><i data-lucide="brain-circuit" class="w-3.5 h-3.5 mr-1.5"></i> Executive AI Summary</span>
+                  <p id="dash-ai-summary" class="text-slate-700 dark:text-slate-300 leading-relaxed">Choose <strong>Analyze</strong> to create a personalized overview using your transactions, savings goals, and budget limits.</p>
                 </div>
-
-                <!-- Two-Column Breakdown: Insights & Recommendations -->
-                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <!-- Insights -->
-                  <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center">
-                      <i data-lucide="trending-up" class="w-3.5 h-3.5 mr-1.5 text-emerald-500"></i> Key Spending Observations
-                    </h5>
-                    <ul id="ai-key-insights-list" class="space-y-1.5 text-slate-600 dark:text-slate-400 text-[11px]">
-                      <li class="flex items-start"><span class="text-emerald-500 mr-1.5 font-bold">•</span> AI observation on largest expenditure categories</li>
-                      <li class="flex items-start"><span class="text-emerald-500 mr-1.5 font-bold">•</span> Net income vs burn rate trajectory</li>
-                    </ul>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                  <div class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-1.5 flex items-center"><i data-lucide="trending-up" class="w-3.5 h-3.5 mr-1.5 text-lime-600"></i> Key Observations</h5>
+                    <ul id="dash-ai-insights" class="space-y-1 text-slate-600 dark:text-slate-400 text-[11px]"></ul>
                   </div>
-
-                  <!-- Recommendations -->
-                  <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
-                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center">
-                      <i data-lucide="lightbulb" class="w-3.5 h-3.5 mr-1.5 text-amber-500"></i> Smart Money Actions
-                    </h5>
-                    <ul id="ai-recommendations-list" class="space-y-1.5 text-slate-600 dark:text-slate-400 text-[11px]">
-                      <li class="flex items-start"><span class="text-amber-500 mr-1.5 font-bold">1.</span> Actionable steps to optimize high spending areas</li>
-                      <li class="flex items-start"><span class="text-amber-500 mr-1.5 font-bold">2.</span> Accelerated savings target allocations</li>
-                    </ul>
+                  <div class="p-2.5 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-1.5 flex items-center"><i data-lucide="lightbulb" class="w-3.5 h-3.5 mr-1.5 text-amber-500"></i> Smart Actions</h5>
+                    <ul id="dash-ai-actions" class="space-y-1 text-slate-600 dark:text-slate-400 text-[11px]"></ul>
                   </div>
                 </div>
-
-                <!-- Budget Alerts Container (Dynamic) -->
-                <div id="ai-budget-alerts-container" class="hidden p-2.5 rounded-lg bg-rose-50 dark:bg-rose-950/30 border border-rose-200 dark:border-rose-900 text-rose-800 dark:text-rose-300 text-[11px] flex items-center space-x-2">
-                  <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i>
-                  <span id="ai-budget-alerts-text"></span>
-                </div>
+                <div id="dash-ai-alerts" class="hidden p-2.5 rounded-lg bg-lavender-50 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/40 text-lavender-700 dark:text-lavender-300 text-[11px]"></div>
               </div>
-
             </div>
           </div>
 
@@ -1014,6 +974,7 @@
               <div class="relative flex-1 flex items-center justify-center min-h-[220px]">
                 <canvas id="categoryChart"></canvas>
               </div>
+              <div id="category-detail" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 text-[11px] text-slate-500 dark:text-slate-400 space-y-1"></div>
             </div>
 
             <!-- Inflow vs Outflow Trend Bar Chart -->
@@ -1032,6 +993,7 @@
                   <span>No cash flow data yet</span>
                 </div>
               </div>
+              <div id="cashflow-detail" class="mt-3 pt-3 border-t border-slate-100 dark:border-slate-800 grid grid-cols-3 gap-2 text-center"></div>
             </div>
 
           </div>
@@ -1493,6 +1455,65 @@
             </div>
           </div>
 
+          <!-- AI FINANCIAL ADVISOR (moved here from the dashboard) -->
+          <div class="premium-card bg-gradient-to-br from-lavender-50/70 via-white to-lime-50/50 dark:from-slate-900 dark:via-slate-900/90 dark:to-lavender-600/10 rounded-2xl border border-lavender-100 dark:border-lavender-600/30 shadow-sm p-5 space-y-4">
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-lavender-100/60 dark:border-slate-800">
+              <div class="flex items-center space-x-3">
+                <div class="w-10 h-10 rounded-xl accent-gloss flex items-center justify-center">
+                  <i data-lucide="sparkles" class="w-5 h-5"></i>
+                </div>
+                <div>
+                  <div class="flex items-center space-x-2">
+                    <h3 class="font-bold text-slate-900 dark:text-white text-base">AI Financial Advisor & Spending Audit</h3>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-lavender-100 text-lavender-700">v3.0.7</span>
+                  </div>
+                  <p class="text-xs text-slate-500 dark:text-slate-400">Detailed analysis, suggestions, and budget risk — advisory only</p>
+                </div>
+              </div>
+              <button id="btn-run-ai-audit" onclick="generateAiAdvisorAudit()" class="flex items-center justify-center space-x-2 px-4 py-2 rounded-xl accent-gloss hover:brightness-105 font-bold text-xs transition active:scale-95">
+                <i data-lucide="sparkles" class="w-4 h-4"></i>
+                <span id="btn-run-ai-audit-text">Analyze finances</span>
+              </button>
+            </div>
+            <div id="ai-advisor-content" class="grid grid-cols-1 md:grid-cols-4 gap-4 pt-1">
+              <div class="bg-white/80 dark:bg-slate-800/80 backdrop-blur rounded-xl p-4 border border-slate-200/80 dark:border-slate-700/80 flex flex-col items-center justify-center text-center">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 dark:text-slate-500 mb-1">Financial Health Score</span>
+                <div class="relative w-20 h-20 flex items-center justify-center my-1">
+                  <div id="ai-score-ring" class="w-20 h-20 rounded-full border-4 border-slate-200 dark:border-slate-700 flex items-center justify-center bg-slate-50 dark:bg-slate-800">
+                    <span id="ai-health-score" class="text-2xl font-black text-slate-400">—</span>
+                  </div>
+                </div>
+                <span id="ai-health-status" class="mt-1 px-2.5 py-0.5 rounded-full text-xs font-bold bg-slate-100 text-slate-500">Not analyzed</span>
+                <p class="text-[10px] text-slate-400 mt-1">Based on monthly budget adherence</p>
+              </div>
+              <div class="md:col-span-3 space-y-3">
+                <div class="p-3.5 rounded-xl bg-white/90 dark:bg-slate-800/90 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                  <span class="text-lavender-600 dark:text-lavender-300 font-bold flex items-center mb-1"><i data-lucide="brain-circuit" class="w-3.5 h-3.5 mr-1.5"></i> Executive AI Summary</span>
+                  <p id="ai-executive-summary" class="text-slate-700 dark:text-slate-300 leading-relaxed">Choose <strong>"Analyze finances"</strong> to create a personalized overview using your transactions, savings goals, and budget limits.</p>
+                </div>
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center"><i data-lucide="trending-up" class="w-3.5 h-3.5 mr-1.5 text-lime-600"></i> Key Spending Observations</h5>
+                    <ul id="ai-key-insights-list" class="space-y-1.5 text-slate-600 dark:text-slate-400 text-[11px]">
+                      <li class="flex items-start"><span class="text-lime-600 mr-1.5 font-bold">•</span> AI observation on largest expenditure categories</li>
+                      <li class="flex items-start"><span class="text-lime-600 mr-1.5 font-bold">•</span> Net income vs burn rate trajectory</li>
+                    </ul>
+                  </div>
+                  <div class="p-3 rounded-xl bg-white/80 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80 text-xs">
+                    <h5 class="font-bold text-slate-800 dark:text-slate-200 mb-2 flex items-center"><i data-lucide="lightbulb" class="w-3.5 h-3.5 mr-1.5 text-amber-500"></i> Smart Money Actions</h5>
+                    <ul id="ai-recommendations-list" class="space-y-1.5 text-slate-600 dark:text-slate-400 text-[11px]">
+                      <li class="flex items-start"><span class="text-amber-500 mr-1.5 font-bold">1.</span> Actionable steps to optimize high spending areas</li>
+                      <li class="flex items-start"><span class="text-amber-500 mr-1.5 font-bold">2.</span> Accelerated savings target allocations</li>
+                    </ul>
+                  </div>
+                </div>
+                <div id="ai-budget-alerts-container" class="hidden p-2.5 rounded-lg bg-lavender-50 dark:bg-lavender-500/15 border border-lavender-200 dark:border-lavender-500/40 text-lavender-700 dark:text-lavender-300 text-[11px] flex items-center space-x-2">
+                  <i data-lucide="alert-circle" class="w-4 h-4 flex-shrink-0"></i><span id="ai-budget-alerts-text"></span>
+                </div>
+              </div>
+            </div>
+          </div>
+
           <!-- AI Insights Feed -->
           <div id="ai-insights-container" class="space-y-4">
             <!-- Populated via JS when active -->
@@ -1898,6 +1919,8 @@
             <i id="mic-icon" data-lucide="mic" class="w-8 h-8"></i>
           </button>
           <p id="voice-status-label" class="mt-3 font-semibold text-slate-700 dark:text-slate-300">Click microphone to speak</p>
+          <!-- Live speaking visualizer -->
+          <div id="voice-visualizer" class="hidden mt-3 h-12 flex items-end justify-center gap-1.5"></div>
           <p class="text-slate-400 text-[11px]">Example: "I spent 80 SAR on dinner yesterday"</p>
           <div class="mt-3 flex items-center justify-center gap-2">
             <button type="button" id="btn-audio-record" onclick="toggleAudioRecording()" class="px-3 py-1.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/40 text-emerald-700 dark:text-emerald-300 font-semibold">
@@ -2199,6 +2222,28 @@
     </div>
   </div>
 
+  <!-- ADD CATEGORY & BUDGET MODAL -->
+  <div id="modal-add-category" class="hidden fixed inset-0 bg-slate-900/60 backdrop-blur-sm z-50 flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-[#25272E] rounded-2xl max-w-sm w-full border border-slate-200 dark:border-[#323540] shadow-2xl p-5 space-y-4">
+      <div class="flex items-center justify-between border-b pb-3 border-slate-100 dark:border-[#323540]">
+        <h3 class="font-bold text-slate-900 dark:text-white text-sm">Add Category & Budget</h3>
+        <button onclick="closeModal('modal-add-category')" class="text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-4 h-4"></i></button>
+      </div>
+      <div>
+        <label class="text-xs font-semibold block mb-1">Category Name</label>
+        <input id="add-cat-name" type="text" placeholder="e.g. Dining Out" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#323540] bg-slate-50 dark:bg-[#1E1F24] text-slate-900 dark:text-white">
+      </div>
+      <div>
+        <label class="text-xs font-semibold block mb-1">Monthly Limit (<span id="add-cat-currency">SAR</span>)</label>
+        <input id="add-cat-budget" type="number" min="0" step="0.01" placeholder="0 = no limit" class="w-full px-3 py-2 rounded-lg border border-slate-200 dark:border-[#323540] bg-slate-50 dark:bg-[#1E1F24] text-slate-900 dark:text-white">
+      </div>
+      <div class="flex justify-end gap-2">
+        <button onclick="closeModal('modal-add-category')" class="px-4 py-2 rounded-lg text-xs font-semibold text-slate-600 hover:bg-slate-100 dark:hover:bg-slate-800">Cancel</button>
+        <button onclick="saveAddCategory()" class="px-4 py-2 rounded-lg accent-gloss text-xs font-bold">Add Category</button>
+      </div>
+    </div>
+  </div>
+
   <!-- ONBOARDING TOUR -->
   <div id="onboarding" class="hidden fixed inset-0 z-[80]">
     <div class="absolute inset-0 bg-slate-900/50"></div>
@@ -2479,6 +2524,6 @@
   </script>
 
   <!-- Application Logic JavaScript (Cache-Busted for Mobile Updates) -->
-  <script src="app.js?v=3.0.12"></script>
+  <script src="app.js?v=3.0.29"></script>
 </body>
 </html>
